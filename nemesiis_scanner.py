@@ -24,7 +24,11 @@ vulnerable but can never *prove* patched. The verdict is therefore a trichotomy:
                           unusual web-root depth, C#-default page, debug=true, or
                           a normalizing proxy. Confirm patch state with an
                           authenticated assembly-version check.
-  OUT_OF_SCOPE          - not a reachable IIS + ASP.NET Framework host.
+  OUT_OF_SCOPE          - did not fingerprint as IIS/ASP.NET and marker probes did
+                          not execute. By default such hosts are still probed (a load
+                          balancer can strip Server/X-Powered-By and intercept the
+                          .aspx scope probe); use --strict-scope to hard-gate instead,
+                          or --skip-fingerprint for a known target behind an LB.
   UNREACHABLE          - connection failed.
 
 It iterates the whole WinSxS corpus x every depth before concluding UNCONFIRMED,
@@ -68,11 +72,10 @@ DEFAULT_WINSXS = [
     "x86_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.15840.3_none_ef68d661186ea5c4",
     "x86_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.15806.0_none_ef6ed2fb18694515",
     "x86_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.15744.161_none_e43af07bbe6f8f08",
-    "x86_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.15713.0_none_ed855a5f1b45acc8",
+    "x86_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.15744.551_none_e43af837be6f8353",
     "x86_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.15552.17062_none_5c076eac410995cb",
     "x86_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.14928.17072_none_54c0ce049c17eb90",
     "x86_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.14320.17035_none_b49003d23d027f4f",
-    "x86_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.14305.0_none_fcbb17e70d035e22",
     "x86_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.10608.17020_none_6659cc18553657c6",
     "x86_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.9696.16561_none_22a60268a7161780",
     "x86_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.9680.16462_none_2197a952a8096c9d",
@@ -84,6 +87,29 @@ DEFAULT_WINSXS = [
     "x86_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.9264.16426_none_fc7b055433d7bfcb",
     "x86_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.9248.17035_none_f81f0c383ace71ee",
     "x86_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.9232.17020_none_f7103b643bc2143f",
+    "x86_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.14305.0_none_fcbb17e70d035e22",
+    "x86_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.15713.0_none_ed855a5f1b45acc8",
+    "amd64_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.15713.0_none_a5d8238806c983c2",
+    "amd64_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.14305.0_none_b50de10ff887351c",
+    "amd64_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.15806.0_none_a7c19c2403ed1c0f",
+    "amd64_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.15840.3_none_a7bb9f8a03f27cbe",
+    "amd64_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.15744.161_none_9c8db9a4a9f36602",
+    "amd64_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.15552.17062_none_145a37d52c8d6cc5",
+    "amd64_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.14928.17072_none_0d13972d879bc28a",
+    "amd64_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.14320.17035_none_6ce2ccfb28865649",
+    "amd64_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.10608.17020_none_1eac954140ba2ec0",
+    "amd64_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.9696.16561_none_daf8cb919299ee7a",
+    "amd64_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.9680.16462_none_d9ea727b938d4397",
+    "amd64_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.9664.16426_none_d589038f9a88fb49",
+    "amd64_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.9648.17035_none_d12d0a73a17fad6c",
+    "amd64_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.9632.17020_none_d01e399fa2734fbd",
+    "amd64_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.9296.16561_none_ba3d967f176c89f6",
+    "amd64_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.9280.16462_none_b92f3d69185fdf13",
+    "amd64_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.9264.16426_none_b4cdce7d1f5b96c5",
+    "amd64_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.9248.17035_none_b071d561265248e8",
+    "amd64_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.9232.17020_none_af63048d2745eb39",
+    "arm64_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.15920.100_none_9e7d71a83f25cbb9",
+    "arm64_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.15840.3_none_a7bb9ee803f27e02",
 ]
 
 COMPONENT_RE = re.compile(r"^[A-Za-z0-9_.-]{1,180}$")
@@ -335,7 +361,8 @@ def confirm(parsed, components, multidot_counts, timeout, retries):
     return False, {"attempts": attempts}
 
 
-def scan_one(url, components, multidot_counts, timeout, retries, skip_fingerprint):
+def scan_one(url, components, multidot_counts, timeout, retries,
+             skip_fingerprint, strict_scope=False):
     parsed = urllib.parse.urlsplit(url)
     if parsed.scheme not in {"http", "https"} or not parsed.hostname:
         return {"target": url, "verdict": "ERROR", "reason": "not an http(s) origin", "evidence": {}}
@@ -350,7 +377,15 @@ def scan_one(url, components, multidot_counts, timeout, retries, skip_fingerprin
         result["verdict"] = "UNREACHABLE"
         result["reason"] = fp.get("error", "connection failed")
         return result
-    if not in_scope and not skip_fingerprint:
+
+    # Scope handling for a reachable host that did not fingerprint as IIS/ASP.NET:
+    #   strict_scope      -> hard gate, do not probe (fast list triage, old behavior)
+    #   skip_fingerprint  -> treat as in scope (known target, e.g. IIS behind an LB)
+    #   default (soft)    -> probe anyway; a load balancer can strip Server/X-Powered-By
+    #                        and intercept the .aspx scope probe, so marker execution is
+    #                        the real signal. Only fall to OUT_OF_SCOPE if it also misses.
+    believed_in_scope = in_scope or skip_fingerprint
+    if not believed_in_scope and strict_scope:
         result["verdict"] = "OUT_OF_SCOPE"
         result["reason"] = (f"not a reachable IIS + ASP.NET Framework host "
                             f"(server={fp['server']!r}, x-powered-by={fp['x_powered_by']!r})")
@@ -360,13 +395,21 @@ def scan_one(url, components, multidot_counts, timeout, retries, skip_fingerprin
     result["evidence"]["confirm"] = ev
     if executed:
         result["verdict"] = "CONFIRMED_VULNERABLE"
-        result["reason"] = (f"benign VB executed via {ev['component']} "
+        prefix = "" if believed_in_scope else "fingerprint-negative host, but "
+        result["reason"] = (f"{prefix}benign VB executed via {ev['component']} "
                             f"(multidots={ev['dots']}, HTTP {ev['status']})")
-    else:
+    elif believed_in_scope:
         result["verdict"] = "IN_SCOPE_UNCONFIRMED"
         result["reason"] = (f"IIS/ASP.NET host; {len(ev['attempts'])} probes did not execute. "
                             "NOT proof of patched - confirm with an authenticated "
                             "System.Web.dll version check.")
+    else:
+        # Soft-probed a fingerprint-negative host and nothing executed: out of scope,
+        # but note it was probed so the verdict is not mistaken for a skipped host.
+        result["verdict"] = "OUT_OF_SCOPE"
+        result["reason"] = (f"not an IIS/ASP.NET fingerprint "
+                            f"(server={fp['server']!r}, x-powered-by={fp['x_powered_by']!r}); "
+                            f"soft-probed anyway, {len(ev['attempts'])} probes did not execute")
     return result
 
 
@@ -396,7 +439,10 @@ def main():
     p.add_argument("--retries", type=int, default=2, help="retries per transient response (default: 2)")
     p.add_argument("--timeout", type=float, default=12.0)
     p.add_argument("--skip-fingerprint", action="store_true",
-                   help="probe even hosts that do not fingerprint as IIS/ASP.NET")
+                   help="treat every reachable host as in scope (known IIS target, e.g. behind an LB)")
+    p.add_argument("--strict-scope", action="store_true",
+                   help="hard-gate on the fingerprint: do not probe hosts that fail it "
+                        "(fast list triage; by default fingerprint-negative hosts are still probed)")
     p.add_argument("--json", help="write full results (with evidence) to this file")
     p.add_argument("--csv", help="write a flat summary to this file")
     args = p.parse_args()
@@ -438,7 +484,8 @@ def main():
     results = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.concurrency) as pool:
         futs = {pool.submit(scan_one, t, components, multidot_counts,
-                            args.timeout, args.retries, args.skip_fingerprint): t
+                            args.timeout, args.retries, args.skip_fingerprint,
+                            args.strict_scope): t
                 for t in targets}
         for fut in concurrent.futures.as_completed(futs):
             r = fut.result()
