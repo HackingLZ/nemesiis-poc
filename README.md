@@ -2,6 +2,16 @@
 
 `nemesiis.py` is a stdlib-only Python PoC for CVE-2026-142748. Its default mode implements the full application-independent chain to the `default.aspx` present in the ASP.NET Framework WinSxS component. A custom application page, real cookieless session ID, writable web root, or detailed errors are not required.
 
+## Repository contents
+
+| File | Purpose |
+|---|---|
+| `nemesiis.py` | The PoC. Stdlib-only; stock/default mode plus known-page compatibility mode. |
+| `winsxs_list.txt` | Default WinSxS `aspnet_webadmin` component corpus (amd64, ARM64, x86 revisions). |
+| `IOCS.md` | Detection and incident-response guidance: network/host indicators, detection regexes, log locations, and PoC fingerprints. |
+| `TEST-MATRIX.md` | Coverage matrix for modes, profiles, and error handling. |
+| `notes.md` | Working research notes on the vulnerability and chain. |
+
 ## Stock/default installation mode
 
 ```bash
@@ -71,9 +81,47 @@ The earlier Gadgets A+C carrier is retained when there is an identified VB-backe
 
 This mode maps `<long VB breakout>/..../REAL_PAGE.aspx` back to the known file. It requires a functioning runtime-compiled VB page, and its error-based output requires detailed exception responses. `--use-cookieless`, `--session-id`, `--app-root`, and `--component-length` apply only to this compatibility mode.
 
+## Options
+
+Run `./nemesiis.py --help` for the full list. The main flags:
+
+| Flag | Purpose |
+|---|---|
+| `target` | Website origin (stock mode), or an existing VB endpoint with `--known-page`. |
+| `--check` | Return a response-header marker. Default in stock mode when no action is given. |
+| `--cmd CMD` | Execute a command via `cmd.exe /c` and return its output. |
+| `--marker NAME` | Write an RCE marker file with this name in `%TEMP%`. |
+| `--interactive` | Interactive command channel with returned stdout. |
+| `--known-page` | Use the earlier application-dependent known-page carrier. |
+| `--winsxs-component NAME` | WinSxS `aspnet_webadmin` directory to try in stock mode (repeatable). |
+| `--winsxs-list PATH` | External stock-component corpus (default: `winsxs_list.txt`). |
+| `--multidots N` | Stock physical-root traversal depth to try (repeatable). |
+| `--retries N` | Retries per transient stock-carrier response (default: 3). |
+| `--no-verify` | Skip oracle verification and auto-tuning; send one blind request. |
+| `--use-cookieless` | Force the cookieless-token carrier. |
+| `--app-root PATH` | IIS application path, needed only with `--use-cookieless`. |
+| `--session-id ID` | Explicit cookieless session id. |
+| `--component-length N` | Pin the decoded component length (default: auto). |
+| `--timeout SECS` | Socket timeout (default: 10.0). |
+| `--print-request` | Print the raw request target that is sent. |
+| `--dry-run` | Build the request but do not send it. |
+
+`--app-root`, `--session-id`, `--use-cookieless`, and `--component-length` apply only to `--known-page` mode.
+
+## Affected versions and remediation
+
+- **Affected:** Unpatched IIS servers with ASP.NET Framework 4.x registered, where `System.Web` runtime compilation and legacy physical-path handling are active (including the stock site and any site that does not pin a modern `httpRuntime targetFramework`). Spans amd64, ARM64, and x86 Framework revisions.
+- **Patched:** The December 2026 cumulative update. Apply it to every affected host; this is the primary remediation.
+- **Do not rely on `aspnet:UseLegacySuspiciousPhysicalPathCheck`** as a fix — it is the opt-*back* switch that restores the vulnerable behavior for compatibility. Leave it unset (hardened) on patched systems.
+- **Interim mitigations** where patching is delayed: pin a modern `httpRuntime targetFramework` on each site, and deploy the WAF/network patterns in [`IOCS.md`](IOCS.md) to detect and block the carrier shape.
+
 ## Patch boundaries
 
 The December fix independently hardens the suspicious physical-path suffix, HTTP line-pragmas, virtual-path extraction, and CodeDOM pragma filename. `aspnet:UseLegacySuspiciousPhysicalPathCheck` is the compatibility opt-back switch; hardened handling is the default after patching.
+
+## Detection and IoCs
+
+See [`IOCS.md`](IOCS.md) for network and host indicators, detection regexes, log-hunting locations, and PoC-specific fingerprints (e.g. the `X-Cmd`/`X-Nemesiis` headers and the `cmd /d /c (...) 2>&1` command shape). Note that the PoC randomizes its compiler identity and dummy procedure names per request, so signatures keyed on a fixed body will miss repeat runs.
 
 ## Troubleshooting
 
