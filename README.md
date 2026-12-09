@@ -2,15 +2,63 @@
 
 `nemesiis.py` is a stdlib-only Python PoC for CVE-2026-142748. Its default mode implements the full application-independent chain to the `default.aspx` present in the ASP.NET Framework WinSxS component. A custom application page, real cookieless session ID, writable web root, or detailed errors are not required.
 
+The repository also includes a standalone exposure scanner (`nemesiis_scanner.py`) and an in-process interactive variant (`nemesiis-opsec.py`). All three scripts use only the Python 3 standard library.
+
 ## Repository contents
 
 | File | Purpose |
 |---|---|
-| `nemesiis.py` | The PoC. Stdlib-only; stock/default mode plus known-page compatibility mode. |
-| `winsxs_list.txt` | Default WinSxS `aspnet_webadmin` component corpus (amd64, ARM64, x86 revisions). |
+| [`nemesiis.py`](nemesiis.py) | Main PoC with stock/default mode and known-page compatibility mode. |
+| [`nemesiis_scanner.py`](nemesiis_scanner.py) | Standalone exposure scanner with a response-header execution check, multiple-target input, and JSON/CSV reports; no built-in shell or file-write operations. |
+| [`nemesiis-opsec.py`](nemesiis-opsec.py) | Standalone stock-page interactive variant with CLR-based operations; uses its own embedded component corpus. |
+| [`winsxs_list.txt`](winsxs_list.txt) | Default WinSxS `aspnet_webadmin` component corpus for `nemesiis.py` (amd64, ARM64, x86 revisions); optional external corpus for the scanner. |
 | `IOCS.md` | Detection and incident-response guidance: network/host indicators, detection regexes, log locations, and PoC fingerprints. |
 | `TEST-MATRIX.md` | Coverage matrix for modes, profiles, and error handling. |
 | `notes.md` | Working research notes on the vulnerability and chain. |
+
+## Exposure scanner
+
+`nemesiis_scanner.py` fingerprints reachable hosts, then checks for execution using a randomized `X-Nemesiis` response-header value. Its injected code only sets that header and ends the response; it has no built-in command, shell, or file-write operation. The check still executes VB in the IIS worker and is intended for authorized testing.
+
+```bash
+# Check a single authorized lab host using the repository's current corpus.
+python3 nemesiis_scanner.py http://10.211.55.13 --winsxs-list winsxs_list.txt
+
+# Read an authorized target list and save detailed and summary reports.
+python3 nemesiis_scanner.py --list targets.txt --winsxs-list winsxs_list.txt \
+  --json results.json --csv results.csv
+
+# Show all scanner options without sending requests.
+python3 nemesiis_scanner.py --help
+```
+
+Targets can be URLs, hostnames, IP addresses, CIDRs, or IPv4 ranges, supplied as positional arguments, one per line through `--list`, or through standard input. Bare targets use HTTP by default; `--scheme` and `--port` control their URL construction. Explicit URLs retain their scheme and port; any page path is reduced to the website origin for scanning.
+
+The scanner defaults to an embedded WinSxS corpus, 8/12/16 traversal depths, 10 concurrent targets, and a 12-second socket timeout. It does **not** automatically read the adjacent `winsxs_list.txt`: pass `--winsxs-list winsxs_list.txt` to use that file. Explicit `--winsxs-component` values take precedence over either corpus.
+
+| Verdict | Meaning |
+|---|---|
+| `CONFIRMED_VULNERABLE` | The expected response-header value was returned, confirming VB execution. |
+| `IN_SCOPE_UNCONFIRMED` | The execution check did not confirm the vulnerability; this is not proof that the host is patched. |
+| `OUT_OF_SCOPE` | Fingerprinting did not identify IIS or ASP.NET Framework; hidden banners can affect this result. |
+| `UNREACHABLE` | The initial connection failed. |
+| `ERROR` | The target was rejected as an invalid HTTP(S) URL. |
+
+JSON reports include fingerprint and probe evidence; CSV reports contain a flat summary. A completed scan exits with status `2` if any target is confirmed vulnerable and `0` otherwise. Argument errors can also return `2`, so inspect the report and diagnostics when using the scanner in automation. Unconfirmed results require a separate authenticated patch-state check.
+
+## In-process interactive variant
+
+`nemesiis-opsec.py` is a separate stock-page client with an interactive-only interface. Its built-in operations cover identity, working directory, directory listings, file reads/writes/deletion, and managed assembly execution. Unlike the main PoC, it has no known-page compatibility mode or `--winsxs-list` option; it carries an embedded corpus. The main PoC's options table below does not apply to this script.
+
+```bash
+# Inspect this variant's command-line options without sending requests.
+python3 nemesiis-opsec.py --help
+
+# Validate its built-in payload templates locally; no requests are sent.
+python3 nemesiis-opsec.py --interactive --dry-run http://127.0.0.1
+```
+
+`--interactive` is required even with `--dry-run`. Dry-run validation checks template construction and carrier limits, not whether a server is vulnerable. This variant can modify target files and execute code; its name does not imply an absence of artifacts. IIS/proxy logs, ASP.NET compilation activity, dynamic assemblies, and requested file or network effects remain relevant to detection.
 
 ## Stock/default installation mode
 
@@ -31,7 +79,7 @@
 
 The target in stock mode is the website origin, not a page URL. `--check` is optional because it is the default when no command mode is selected.
 
-The adjacent `winsxs_list.txt` is the authoritative default corpus and covers known amd64, ARM64, and x86 Framework revisions. Missing, empty, unreadable, invalid, and duplicate entries are handled deterministically: invalid corpora fail before requests, and duplicates are ignored. Add newly observed servicing revisions without changing code, supply another file with `--winsxs-list`, or bypass the corpus with one or more explicit `--winsxs-component NAME` arguments.
+For `nemesiis.py`, the adjacent `winsxs_list.txt` is the authoritative default corpus and covers known amd64, ARM64, and x86 Framework revisions. Missing, empty, unreadable, invalid, and duplicate entries are handled deterministically: invalid corpora fail before requests, and duplicates are ignored. Add newly observed servicing revisions without changing code, supply another file with `--winsxs-list`, or bypass the corpus with one or more explicit `--winsxs-component NAME` arguments.
 
 The search tests 8-, 12-, and 16-multidot physical-root profiles. For each profile, the path-info padding and promoted-parent count are derived automatically. Use repeatable `--multidots N` options for unusually deep physical site roots. Deterministic 404s move directly to the next profile; resets and managed 400/414/500-class failures are retried with a fresh compiler key up to `--retries N` times.
 
@@ -81,7 +129,7 @@ The earlier Gadgets A+C carrier is retained when there is an identified VB-backe
 
 This mode maps `<long VB breakout>/..../REAL_PAGE.aspx` back to the known file. It requires a functioning runtime-compiled VB page, and its error-based output requires detailed exception responses. `--use-cookieless`, `--session-id`, `--app-root`, and `--component-length` apply only to this compatibility mode.
 
-## Options
+## Main PoC options
 
 Run `./nemesiis.py --help` for the full list. The main flags:
 
@@ -122,6 +170,8 @@ The December fix independently hardens the suspicious physical-path suffix, HTTP
 ## Detection and IoCs
 
 See [`IOCS.md`](IOCS.md) for network and host indicators, detection regexes, log-hunting locations, and PoC-specific fingerprints (e.g. the `X-Cmd`/`X-Nemesiis` headers and the `cmd /d /c (...) 2>&1` command shape). Note that the PoC randomizes its compiler identity and dummy procedure names per request, so signatures keyed on a fixed body will miss repeat runs.
+
+Those header and child-process fingerprints are not shared by every script: the scanner uses `X-Nemesiis` without a shell, while `nemesiis-opsec.py` uses randomized header names and runs its built-ins inside the worker process. Include the shared request-carrier and compilation indicators when reviewing activity from these variants.
 
 ## Troubleshooting
 
