@@ -27,7 +27,7 @@ vulnerable but can never *prove* patched. The verdict is therefore a trichotomy:
   OUT_OF_SCOPE          - did not fingerprint as IIS/ASP.NET and marker probes did
                           not execute. By default such hosts are still probed (a load
                           balancer can strip Server/X-Powered-By and intercept the
-                          .aspx scope probe); use --strict-scope to hard-gate instead,
+                          .aspx scope probe); use --fast to hard-gate instead,
                           or --skip-fingerprint for a known target behind an LB.
   UNREACHABLE          - connection failed.
 
@@ -37,6 +37,7 @@ because single-component/single-depth probes produce false negatives.
 Usage
 -----
   ./nemesiis_scanner.py http://host
+  ./nemesiis_scanner.py 10.0.0.0/24 --fast -c 50 # fingerprint-first triage
   ./nemesiis_scanner.py 10.0.0.0/24 --scheme both -c 50 --json out.json --csv out.csv
   ./nemesiis_scanner.py 10.0.0.1-20 --port 8080
   cat targets.txt | ./nemesiis_scanner.py           # URLs / IPs / CIDRs / ranges
@@ -440,9 +441,9 @@ def main():
     p.add_argument("--timeout", type=float, default=12.0)
     p.add_argument("--skip-fingerprint", action="store_true",
                    help="treat every reachable host as in scope (known IIS target, e.g. behind an LB)")
-    p.add_argument("--strict-scope", action="store_true",
-                   help="hard-gate on the fingerprint: do not probe hosts that fail it "
-                        "(fast list triage; by default fingerprint-negative hosts are still probed)")
+    p.add_argument("--fast", "--strict-scope", dest="strict_scope", action="store_true",
+                   help="fingerprint first and skip marker probes for hosts that fail it "
+                        "(--strict-scope is an alias)")
     p.add_argument("--json", help="write full results (with evidence) to this file")
     p.add_argument("--csv", help="write a flat summary to this file")
     args = p.parse_args()
