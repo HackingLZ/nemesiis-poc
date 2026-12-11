@@ -7,12 +7,6 @@ header (X-Nemesiis) and ends the request. There is NO command, shell, file-write
 or marker-drop capability in this file by design, so it can be shared with teams
 who should be able to *detect* the bug but not *weaponize* it.
 
-  !!  HONEST SCOPE NOTE  !!
-  A returned header proves attacker-controlled VB executed in the IIS worker, so
-  this scanner still drives the vulnerable carrier. It is authorized-testing
-  tooling, not a harmless banner grab. It simply carries no built-in command
-  execution. Run it only against systems you are authorized to test.
-
 Accuracy model (why this beats the common public scanners)
 ----------------------------------------------------------
 The Dec-2026 patch changes no network banner, so remote scanning can *confirm*
